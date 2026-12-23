@@ -35,7 +35,7 @@ export function GodDashboard() {
     <div className="panel god-panel">
       <h2>God Dashboard</h2>
       <div className="row">
-        <label>God Mode</label>
+        <span className="row-label">God Mode</span>
         <button className={worldState.godMode ? 'primary' : ''} onClick={() => setGodMode(!worldState.godMode)}>
           {worldState.godMode ? 'ON' : 'OFF'}
         </button>

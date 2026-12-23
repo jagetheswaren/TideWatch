@@ -65,11 +65,15 @@ function Ocean({
     for (let i = 0; i < pos.count; i++) {
       const lx = pos.getX(i);
       const ly = pos.getY(i);
+      // After -PI/2 X-rotation, local y = -48 maps to world z = -4 (shoreline) and +48 to deep ocean
+      const shoreDist = Math.max(0, ly + 48);
+      const shoreFactor = Math.min(1, shoreDist / 16);
       // Plane is rotated -PI/2 on X, so local Z maps to world +Y (wave height)
       const h =
-        Math.sin(t * waveFrequency * 1.4 + lx * 0.22) * waveHeight * 0.4 +
-        Math.cos(t * waveFrequency * 1.1 + ly * 0.25) * waveHeight * 0.28 +
-        Math.sin(t * waveFrequency * 1.9 + (lx + ly) * 0.14) * waveHeight * 0.16;
+        (Math.sin(t * waveFrequency * 1.4 + lx * 0.22) * waveHeight * 0.4 +
+          Math.cos(t * waveFrequency * 1.1 + ly * 0.25) * waveHeight * 0.28 +
+          Math.sin(t * waveFrequency * 1.9 + (lx + ly) * 0.14) * waveHeight * 0.16) *
+        shoreFactor;
       pos.setZ(i, h);
     }
     pos.needsUpdate = true;
@@ -376,10 +380,16 @@ function SceneContent() {
   const { camera } = useThree();
   const targetVec = useRef(new THREE.Vector3());
   const lookVec = useRef(new THREE.Vector3());
+  const simAccumRef = useRef(0);
 
   useFrame((_state, dt) => {
     const safeDt = Math.min(dt, 0.1);
-    useWorldStore.getState().tick(safeDt);
+    simAccumRef.current += safeDt;
+    // Throttle store tick to ~10 Hz to avoid 60 Hz React re-renders (per performance-audit skill)
+    if (simAccumRef.current >= 0.1) {
+      useWorldStore.getState().tick(simAccumRef.current);
+      simAccumRef.current = 0;
+    }
 
     const state = useWorldStore.getState();
     const p = state.player;

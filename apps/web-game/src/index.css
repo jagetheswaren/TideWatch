@@ -55,7 +55,8 @@ canvas {
   margin: 5px 0;
 }
 
-.row label {
+.row label,
+.row .row-label {
   font-size: 12px;
   width: 92px;
   color: #cbd5e1;
@@ -244,7 +245,7 @@ button.danger:hover {
 .controls-panel {
   bottom: 34px;
   left: 14px;
-  width: 268px;
+  width: 288px;
 }
 
 .key-grid {
