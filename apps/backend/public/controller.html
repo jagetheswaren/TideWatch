@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TideWatch — Mobile Control Tower</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b2a3a; color: #e8f4f9; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  .screen { display: none; height: 100%; padding: 16px; align-items: center; justify-content: center; }
+  .screen.active { display: flex; flex-direction: column; }
+  .card { width: 100%; max-width: 420px; background: rgba(15,23,30,0.88); border: 1px solid rgba(56,189,248,0.35); border-radius: 16px; padding: 18px; }
+  h2 { margin: 0 0 12px; font-size: 19px; color: #38bdf8; text-align: center; }
+  label { font-size: 12px; color: #94a3b8; display: block; margin: 8px 0 4px; }
+  input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(56,189,248,0.4); background: rgba(0,0,0,0.35); color: #e8f4f9; font-size: 16px; }
+  button { width: 100%; padding: 13px; border-radius: 10px; border: none; background: #0284c7; color: #fff; font-size: 15px; font-weight: 700; margin: 6px 0; cursor: pointer; }
+  button.secondary { background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.45); color: #e0f2fe; }
+  button:active { transform: scale(0.98); }
+  .status { font-size: 12px; color: #94a3b8; text-align: center; margin: 6px 0; }
+  .status.connected { color: #4ade80; }
+  .status.disconnected { color: #f87171; }
+  .dpad { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .dpad button { width: auto; padding: 16px 8px; font-size: 14px; margin: 0; }
+  .sos { background: #dc2626; }
+  .sos:active { background: #ef4444; }
+  .row { display: flex; gap: 8px; margin-bottom: 6px; }
+  .flex1 { flex: 1; }
+  .toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cbd5e1; margin-top: 8px; }
+  .toggle input { width: auto; }
+  .hint { font-size: 11px; color: #94a3b8; text-align: center; margin-top: 8px; line-height: 1.4; }
+</style>
+</head>
+<body>
+
+<div class="screen active" id="joinScreen">
+  <div class="card">
+    <h2>Control Tower</h2>
+    <label for="token">Session pairing token</label>
+    <input id="token" placeholder="e.g. ABC123" maxlength="6" autocapitalize="characters" autocomplete="off">
+    <label for="name">Your name</label>
+    <input id="name" placeholder="Control Tower" maxlength="32">
+    <button id="joinBtn">Connect to Game</button>
+    <div class="status" id="status">Enter the 6-character token shown on the laptop.</div>
+    <div class="hint">Scan the QR code on the laptop or enter the token manually. Motion tilt requires permission on iOS Safari and HTTPS when deployed remotely.</div>
+  </div>
+</div>
+
+<div class="screen" id="controlScreen">
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
+      <div style="font-weight:700; color:#38bdf8">Control Tower</div>
+      <div class="status connected" id="connStatus" style="margin:0">Connected</div>
+    </div>
+    <div class="dpad">
+      <button type="button" onclick="send('tilt_left', 1)">◀ Left</button>
+      <button type="button" onclick="send('joystick_forward', 1)">▲ Swim</button>
+      <button type="button" onclick="send('tilt_right', 1)">Right ▶</button>
+    </div>
+    <div class="row">
+      <button type="button" class="secondary flex1" onclick="send('touch_select', 1)">Lock Target</button>
+      <button type="button" class="flex1" onclick="send('action_button', 1)">Throw Float</button>
+    </div>
+    <button type="button" class="sos" onclick="send('sos_button', 1)">SOS / Rescue Alert</button>
+    <div class="toggle">
+      <input type="checkbox" id="motionToggle">
+      <label for="motionToggle" style="margin:0">Enable phone tilt steering (gyroscope)</label>
+    </div>
+    <div class="status" id="motionStatus">Motion sensors: off</div>
+    <div class="hint">Tilt phone left or right to steer. Tap SOS to alert the rescuer.</div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const SOCKET_URL = window.location.origin;
+let socket = null;
+let sessionId = null;
+let motionEnabled = false;
+let motionListenerAttached = false;
+let lastSend = 0;
+
+const joinScreen = document.getElementById('joinScreen');
+const controlScreen = document.getElementById('controlScreen');
+const statusEl = document.getElementById('status');
+const connStatusEl = document.getElementById('connStatus');
+const motionStatusEl = document.getElementById('motionStatus');
+const motionToggle = document.getElementById('motionToggle');
+const joinBtn = document.getElementById('joinBtn');
+const tokenEl = document.getElementById('token');
+const nameEl = document.getElementById('name');
+
+// Pre-fill token from QR URL (?token=XXXXXX)
+const params = new URLSearchParams(window.location.search);
+const presetToken = params.get('token');
+if (presetToken) tokenEl.value = presetToken.toUpperCase().slice(0, 6);
+
+function setScreen(id) {
+  joinScreen.classList.remove('active');
+  controlScreen.classList.remove('active');
+  document.getElementById(id).classList.add('active');
+}
+
+function setStatus(text, cls) {
+  statusEl.textContent = text;
+  statusEl.className = 'status ' + (cls || '');
+}
+
+function send(action, value) {
+  if (!socket || !socket.connected) return;
+  const now = Date.now();
+  if ((action === 'tilt_left' || action === 'tilt_right' || action === 'joystick_forward') && now - lastSend < 80) return;
+  lastSend = now;
+  socket.emit('input:game', {
+    source: 'mobile',
+    action: action,
+    value: value,
+    timestamp: now
+  });
+  connStatusEl.textContent = 'Sent: ' + action;
+  if (navigator.vibrate && action === 'sos_button') navigator.vibrate(120);
+  setTimeout(() => {
+    connStatusEl.textContent = socket && socket.connected ? 'Connected' : 'Disconnected';
+    connStatusEl.className = 'status ' + (socket && socket.connected ? 'connected' : 'disconnected');
+  }, 500);
+}
+
+joinBtn.addEventListener('click', () => {
+  const token = tokenEl.value.trim().toUpperCase();
+  if (!token) { setStatus('Enter a 6-character token.', 'disconnected'); return; }
+  setStatus('Connecting…', '');
+  socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
+  socket.on('connect', () => {
+    socket.emit('session:join', token, (resp) => {
+      if (resp && resp.ok) {
+        sessionId = resp.sessionId;
+        setScreen('controlScreen');
+        connStatusEl.textContent = 'Connected';
+        connStatusEl.className = 'status connected';
+      } else {
+        setStatus((resp && resp.error) || 'Invalid token', 'disconnected');
+        socket.disconnect();
+        socket = null;
+      }
+    });
+  });
+  socket.on('connect_error', () => {
+    setStatus('Cannot reach TideWatch server.', 'disconnected');
+  });
+  socket.on('disconnect', () => {
+    connStatusEl.textContent = 'Disconnected';
+    connStatusEl.className = 'status disconnected';
+    setStatus('Connection lost. Reload or reconnect.', 'disconnected');
+  });
+});
+
+function onDeviceOrientation(ev) {
+  if (!motionEnabled || !socket || !socket.connected) return;
+  const gamma = typeof ev.gamma === 'number' ? ev.gamma : 0;
+  const beta = typeof ev.beta === 'number' ? ev.beta : 0;
+  if (gamma < -14) send('tilt_left', 1);
+  else if (gamma > 14) send('tilt_right', 1);
+  else if (beta < 20) send('joystick_forward', 1);
+}
+
+motionToggle.addEventListener('change', async (e) => {
+  if (!e.target.checked) {
+    motionEnabled = false;
+    motionStatusEl.textContent = 'Motion sensors: off';
+    motionStatusEl.className = 'status';
+    return;
+  }
+
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const resp = await DeviceOrientationEvent.requestPermission();
+      if (resp !== 'granted') {
+        e.target.checked = false;
+        motionStatusEl.textContent = 'Permission denied — use buttons';
+        motionStatusEl.className = 'status disconnected';
+        return;
+      }
+    }
+    if (!motionListenerAttached) {
+      window.addEventListener('deviceorientation', onDeviceOrientation);
+      motionListenerAttached = true;
+    }
+    motionEnabled = true;
+    motionStatusEl.textContent = 'Motion sensors: active (tilt left/right)';
+    motionStatusEl.className = 'status connected';
+  } catch {
+    e.target.checked = false;
+    motionStatusEl.textContent = 'Motion sensors unavailable — use buttons';
+    motionStatusEl.className = 'status disconnected';
+  }
+});
+</script>
+</body>
+</html>

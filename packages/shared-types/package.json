@@ -1,0 +1,12 @@
+{
+  "name": "@tidewatch/shared-types",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Shared TypeScript types between web game, mobile controller, and backend.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": ["src/**/*"]
+}

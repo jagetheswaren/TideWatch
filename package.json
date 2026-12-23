@@ -1,0 +1,22 @@
+{
+  "name": "tidewatch-rescue-squad",
+  "private": true,
+  "version": "0.1.0",
+  "description": "TideWatch: God Simulation — Rescue Squad — browser-based 3D rescue game with god-mode simulation, webcam pose control, mobile QR controller, optional ESP32 hardware.",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "concurrently --names web,server -c blue,green \"npm:dev:web\" \"npm:dev:server\"",
+    "dev:web": "npm run dev --workspace=apps/web-game",
+    "dev:server": "npm run dev --workspace=apps/backend",
+    "build": "npm run build --workspace=apps/web-game && npm run build --workspace=apps/backend",
+    "preview": "npm run preview --workspace=apps/web-game",
+    "test": "npm run test --workspace=apps/web-game",
+    "lint": "npm run lint --workspace=apps/web-game",
+    "typecheck": "tsc --noEmit -p apps/web-game/tsconfig.json && tsc --noEmit -p apps/backend/tsconfig.json"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": { "node": ">=20" }
+}

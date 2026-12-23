@@ -1,0 +1,26 @@
+{
+  "generatedAt": "2026-12-22T05:30:45.002Z",
+  "entries": [
+    {
+      "file": "assets/environments/beach/sand-beach-01.jpg",
+      "source": "https://polyhaven.com/a/preview/sand-beach-01/1024/sand-beach-01-1024.jpg",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "attribution": "Not required"
+    },
+    {
+      "file": "assets/ocean/ocean-01.jpg",
+      "source": "https://polyhaven.com/a/preview/ocean-01/1024/ocean-01-1024.jpg",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "attribution": "Not required"
+    },
+    {
+      "file": "assets/sky/cloudy-sky-01.jpg",
+      "source": "https://polyhaven.com/a/preview/cloudy-sky-01/1024/cloudy-sky-01-1024.jpg",
+      "licence": "CC0",
+      "author": "Poly Haven",
+      "attribution": "Not required"
+    }
+  ]
+}

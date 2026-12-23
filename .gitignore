@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs & temp scratch files
+logs/
+*.log
+npm-debug.log*
+check-file.txt
+check-log.txt
+check-ports.txt
+complete.txt
+hello.txt
+test.txt
+run-servers.bat
+start-dev.bat
+start-servers.bat
+start-servers.ps1

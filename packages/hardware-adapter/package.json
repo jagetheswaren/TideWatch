@@ -1,0 +1,8 @@
+{
+  "name": "@tidewatch/hardware-adapter",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Optional hardware abstraction for TideWatch. Software fallback by default; ESP32 adapter is opt-in.",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}
